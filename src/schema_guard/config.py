@@ -42,7 +42,7 @@ class Settings:
     contract_dir: Path = field(default_factory=lambda: Path(_env("CONTRACT_DIR", "contracts")))
     seed_dir: Path = field(default_factory=lambda: Path(_env("SEED_DIR", "seeds")))
     duckdb_path: Path = field(
-        default_factory=lambda: Path(_env("DUCKDB_PATH", "warehouse/landing.duckdb"))
+        default_factory=lambda: Path(_env("DUCKDB_PATH", "warehouse/schema_guard.duckdb"))
     )
     landing_schema: str = field(default_factory=lambda: _env("LANDING_SCHEMA", "LANDING"))
     artifact_dir: Path = field(default_factory=lambda: Path(_env("ARTIFACT_DIR", "artifacts")))

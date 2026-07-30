@@ -135,16 +135,27 @@ def is_narrowing(old: TypeSpec, new: TypeSpec) -> bool:
     return old.logical_type in WIDENING[new.logical_type]
 
 
-def infer_type(series: pd.Series) -> TypeSpec:
+# Fraction of non null values that may fail to fit the dominant type before the column
+# is reclassified. Real extracts always carry a few junk cells; without this tolerance a
+# single "n/a" in a million row amount column reads as "this column became free text",
+# which would quarantine the entire batch instead of the eight bad rows.
+DEFAULT_TOLERANCE = 0.01
+
+
+def infer_type(series: pd.Series, tolerance: float = DEFAULT_TOLERANCE) -> TypeSpec:
     """Infer a TypeSpec from an observed pandas Series.
 
-    CSV feeds arrive untyped, so inference is intentionally conservative: an all integer
-    column is reported as int32 only when every value fits in signed 32 bits, otherwise
-    int64. That is the mechanism behind the "widening" batch in the demo feed.
+    Inference is majority based, not unanimous. A column counts as numeric when at least
+    ``1 - tolerance`` of its non null values parse as numbers; the stragglers become row
+    level ``type_cast`` rejects in ``validate.py`` rather than a whole column verdict.
+
+    Integers report as int32 only when the tolerated range fits in signed 32 bits,
+    otherwise int64. That is the mechanism behind the widening batch in the demo feed.
     """
     non_null = series.dropna()
     if len(non_null) == 0:
         return TypeSpec(STRING)
+    threshold = 1.0 - tolerance
 
     if pd.api.types.is_bool_dtype(series.dtype):
         return TypeSpec(BOOLEAN)
@@ -152,34 +163,41 @@ def infer_type(series: pd.Series) -> TypeSpec:
         return TypeSpec(TIMESTAMP)
 
     if pd.api.types.is_integer_dtype(series.dtype):
-        return _int_spec(non_null)
+        return _int_spec(non_null, tolerance)
     if pd.api.types.is_float_dtype(series.dtype):
-        if (non_null == non_null.round()).all() and non_null.abs().max() < 2**53:
-            return _int_spec(non_null.astype("int64"))
-        return TypeSpec(FLOAT64)
+        return _numeric_spec(non_null, tolerance, threshold)
 
     text = non_null.astype("string")
     lowered = text.str.lower()
-    if lowered.isin(["true", "false"]).all():
+    if lowered.isin(["true", "false"]).mean() >= threshold:
         return TypeSpec(BOOLEAN)
 
     numeric = pd.to_numeric(text, errors="coerce")
-    if numeric.notna().all():
-        if (numeric == numeric.round()).all() and numeric.abs().max() < 2**53:
-            return _int_spec(numeric.astype("int64"))
-        return TypeSpec(FLOAT64)
+    if numeric.notna().mean() >= threshold:
+        return _numeric_spec(numeric.dropna(), tolerance, threshold)
 
     parsed = pd.to_datetime(text, errors="coerce", format="ISO8601")
-    if parsed.notna().all():
-        if (text.str.len() == 10).all():
+    if parsed.notna().mean() >= threshold:
+        if (text.str.len() == 10).mean() >= threshold:
             return TypeSpec(DATE)
         return TypeSpec(TIMESTAMP)
 
-    return TypeSpec(STRING, max_length=int(text.str.len().max()))
+    # Quantile rather than max, for the same reason: one 400 character error message
+    # pasted into a status column should not redefine the column as VARCHAR(400).
+    lengths = text.str.len()
+    return TypeSpec(STRING, max_length=max(1, int(lengths.quantile(threshold))))
 
 
-def _int_spec(values: pd.Series) -> TypeSpec:
-    lo, hi = int(values.min()), int(values.max())
+def _numeric_spec(values: pd.Series, tolerance: float, threshold: float) -> TypeSpec:
+    whole = (values == values.round()).mean() >= threshold
+    if whole and values.abs().max() < 2**53:
+        return _int_spec(values.round().astype("int64"), tolerance)
+    return TypeSpec(FLOAT64)
+
+
+def _int_spec(values: pd.Series, tolerance: float) -> TypeSpec:
+    lo = int(values.quantile(tolerance / 2))
+    hi = int(values.quantile(1 - tolerance / 2))
     if -(2**31) <= lo and hi <= 2**31 - 1:
         return TypeSpec(INT32)
     return TypeSpec(INT64)

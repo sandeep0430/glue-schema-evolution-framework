@@ -26,10 +26,13 @@ coverage.xml
 *.duckdb.wal
 warehouse/
 
-# Generated seed batches (regenerate with `make seed`)
-seeds/*.csv
-seeds/*.parquet
-seeds/manifest.json
+# Generated seed batches (regenerate with `make seed`). The hand authored contract
+# annotations under seeds/specs/ are source and stay tracked.
+seeds/batches/
+
+# Generated contract versions (regenerate with `make demo`). The registry is an output
+# of registration and auto evolution, so committing it would make every demo run dirty.
+contracts/*/
 
 # Generated artifacts (regenerate with `make demo`)
 artifacts/*.sql

@@ -1,0 +1,60 @@
+# Contract annotations for the billing_transactions feed.
+#
+# Types are inferred from the first batch at registration time. This file supplies the
+# things a sample cannot tell you: which columns form the key, which reports depend on a
+# column, what a numeric column actually means, and how strict the compatibility policy
+# should be. An analyst owns this file; the generated contract JSON is the output.
+dataset: billing_transactions
+description: >
+  Settled billing transactions from the payments platform, one row per transaction.
+  Feeds the daily revenue report and the weekly payment mix report.
+primary_key: [transaction_id]
+default_compatibility: BACKWARD
+
+fields:
+  transaction_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+    description: Surrogate key issued by the payments platform.
+
+  account_id:
+    logical_type: int32
+    nullable: false
+    drift_check: false
+    description: >
+      Customer account key. Declared int32 because that is what the current key space
+      needs; the framework is expected to widen it when upstream outgrows it.
+
+  amount_usd:
+    logical_type: decimal
+    precision: 12
+    scale: 2
+    nullable: false
+    unit: USD
+    downstream_reports: [revenue_daily, finance_close]
+    description: Transaction amount in whole US dollars and cents.
+
+  currency:
+    logical_type: string
+    max_length: 3
+    nullable: false
+    description: ISO 4217 currency code.
+
+  payment_method:
+    logical_type: string
+    max_length: 24
+    downstream_reports: [payment_mix_weekly]
+    description: >
+      How the transaction was paid. The weekly payment mix report groups by this column,
+      so it must never disappear quietly.
+
+  booked_at:
+    logical_type: timestamp
+    nullable: false
+    drift_check: false
+    description: When the payments platform booked the transaction, UTC.
+
+  is_refund:
+    logical_type: boolean
+    description: True when the transaction reverses an earlier one.

@@ -1,0 +1,38 @@
+dataset: support_tickets
+description: >
+  Support tickets from the service desk. Smallest feed, included to show the drift
+  detector declining to fire when a sample is small relative to the minimum row count.
+primary_key: [ticket_id]
+default_compatibility: BACKWARD
+
+fields:
+  ticket_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+
+  account_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+
+  priority:
+    logical_type: string
+    max_length: 2
+    nullable: false
+    downstream_reports: [sla_weekly]
+
+  status:
+    logical_type: string
+    max_length: 16
+    nullable: false
+
+  opened_at:
+    logical_type: timestamp
+    nullable: false
+    drift_check: false
+
+  resolution_minutes:
+    logical_type: int32
+    unit: minutes
+    description: Minutes from open to resolution, null while the ticket is open.

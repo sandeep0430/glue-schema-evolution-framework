@@ -194,24 +194,39 @@ class QuarantineStore:
         sql += " GROUP BY 1, 2, 3, 4 ORDER BY rows DESC"
         return self.zone.query(sql, params)
 
-    def open_frame(self, dataset: str, batch_id: str | None = None) -> pd.DataFrame:
-        """Rebuild a dataframe from the raw payloads of every open row for a dataset."""
+    def open_records(self, dataset: str, batch_id: str | None = None) -> pd.DataFrame:
+        """Open quarantine rows with their metadata and their raw payload, unparsed.
+
+        The payload is deliberately left as JSON text. Parsing every open row into one
+        dataframe unions the column sets across batches, which silently invents an all
+        null column for a batch that genuinely did not send it. That turned a dropped
+        column into a widened one during replay. Callers parse per batch instead, via
+        ``payload_frame``.
+        """
         sql = (
-            f"SELECT quarantine_id, raw_payload FROM {self.table} WHERE dataset = ? AND status = ?"
+            "SELECT quarantine_id, scope, contract_version, batch_id, rule, raw_payload "
+            f"FROM {self.table} WHERE dataset = ? AND status = ?"
         )
         params: list[object] = [dataset, STATUS_OPEN]
         if batch_id:
             sql += " AND batch_id = ?"
             params.append(batch_id)
-        rows = self.zone.connection.execute(sql, params).fetchall()
-        if not rows:
-            return pd.DataFrame()
-        records = []
-        for quarantine_id_value, payload in rows:
-            record = json.loads(payload)
-            record["_quarantine_id"] = quarantine_id_value
-            records.append(record)
-        return pd.DataFrame.from_records(records)
+        return self.zone.query(sql, params)
+
+    def rescope(self, ids: list[str], scope: str) -> int:
+        """Change the scope of quarantine rows.
+
+        Used once a batch scoped hold has been adjudicated: the remaining rows are
+        ordinary row level failures from then on, and re-classifying that leftover as if
+        it were the whole batch would read a biased sample.
+        """
+        if not ids:
+            return 0
+        self.zone.connection.execute(
+            f"UPDATE {self.table} SET scope = ? WHERE quarantine_id IN (SELECT UNNEST(?))",
+            [scope, ids],
+        )
+        return len(ids)
 
     def mark_replayed(self, ids: list[str], replay_batch_id: str) -> int:
         if not ids:
@@ -223,6 +238,11 @@ class QuarantineStore:
             [STATUS_REPLAYED, now, replay_batch_id, ids, STATUS_OPEN],
         )
         return len(ids)
+
+
+def payload_frame(records: pd.DataFrame) -> pd.DataFrame:
+    """Rebuild a dataframe from the raw payloads of one homogeneous group of rows."""
+    return pd.DataFrame.from_records([json.loads(p) for p in records["raw_payload"]])
 
 
 def _json_rows(frame: pd.DataFrame) -> list[str]:

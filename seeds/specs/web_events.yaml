@@ -1,0 +1,37 @@
+dataset: web_events
+description: >
+  Clickstream events from the marketing site. Highest volume feed, and the one that
+  exercises the throughput numbers in the benchmark.
+primary_key: [event_id]
+default_compatibility: BACKWARD
+
+fields:
+  event_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+
+  session_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+
+  event_type:
+    logical_type: string
+    max_length: 16
+    nullable: false
+    downstream_reports: [funnel_weekly]
+
+  page_path:
+    logical_type: string
+    max_length: 256
+
+  event_ts:
+    logical_type: timestamp
+    nullable: false
+    drift_check: false
+
+  duration_ms:
+    logical_type: int32
+    unit: milliseconds
+    description: Time spent on the event, used for the engagement report.

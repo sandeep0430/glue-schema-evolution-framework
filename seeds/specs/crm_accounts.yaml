@@ -1,0 +1,40 @@
+dataset: crm_accounts
+description: >
+  Customer account master from the CRM, one row per account. Dimension table for the
+  revenue and support reports.
+primary_key: [account_id]
+default_compatibility: FULL
+
+fields:
+  account_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+
+  account_name:
+    logical_type: string
+    max_length: 128
+    nullable: false
+
+  industry:
+    logical_type: string
+    max_length: 32
+    downstream_reports: [revenue_by_industry]
+
+  region:
+    logical_type: string
+    max_length: 4
+    nullable: false
+    downstream_reports: [revenue_daily]
+
+  employee_count:
+    logical_type: int32
+    description: Self reported headcount, used for account segmentation.
+
+  created_on:
+    logical_type: date
+    nullable: false
+    drift_check: false
+
+  is_active:
+    logical_type: boolean

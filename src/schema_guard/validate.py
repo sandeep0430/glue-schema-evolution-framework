@@ -50,6 +50,10 @@ class ValidationResult:
     clean: pd.DataFrame
     rejected: pd.DataFrame  # original columns plus _rule and _rule_detail
     rule_counts: dict[str, int]
+    # Positional boolean over the input rows: True where the row passed every rule.
+    # Replay needs this to map results back to quarantine ids, which the reset indexes
+    # on ``clean`` and ``rejected`` cannot do.
+    ok_mask: np.ndarray
 
     @property
     def clean_rows(self) -> int:
@@ -166,6 +170,7 @@ def validate_batch(contract: Contract, batch: pd.DataFrame) -> ValidationResult:
         clean=clean.reset_index(drop=True),
         rejected=rejected.reset_index(drop=True),
         rule_counts=dict(sorted(counts.items())),
+        ok_mask=ok,
     )
 
 

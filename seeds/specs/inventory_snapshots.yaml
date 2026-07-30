@@ -1,0 +1,40 @@
+dataset: inventory_snapshots
+description: >
+  Daily stock position per SKU per warehouse. Snapshot semantics, so every batch is a
+  full restatement for one day.
+primary_key: [snapshot_id]
+default_compatibility: BACKWARD
+
+fields:
+  snapshot_id:
+    logical_type: int64
+    nullable: false
+    drift_check: false
+
+  sku:
+    logical_type: string
+    max_length: 32
+    nullable: false
+
+  warehouse_code:
+    logical_type: string
+    max_length: 8
+    nullable: false
+    downstream_reports: [stock_cover_daily]
+
+  on_hand_qty:
+    logical_type: int32
+    nullable: false
+    unit: units
+
+  unit_cost:
+    logical_type: decimal
+    precision: 12
+    scale: 2
+    unit: USD
+    downstream_reports: [stock_valuation_monthly]
+
+  captured_on:
+    logical_type: date
+    nullable: false
+    drift_check: false
