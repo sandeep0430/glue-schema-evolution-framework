@@ -60,9 +60,7 @@ def test_configure_logging_is_idempotent():
 
 
 def test_formatter_serialises_values_that_json_cannot_handle_natively():
-    record = logging.LogRecord(
-        "schema_guard.test", logging.INFO, __file__, 1, "msg", (), None
-    )
+    record = logging.LogRecord("schema_guard.test", logging.INFO, __file__, 1, "msg", (), None)
     record.context = {"path": object()}
     assert json.loads(JsonFormatter().format(record))["path"].startswith("<object")
 
