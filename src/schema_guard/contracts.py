@@ -58,6 +58,7 @@ class FieldContract:
     description: str = ""
     downstream_reports: tuple[str, ...] = ()
     unit: str = ""
+    drift_check: bool = True
 
     def __post_init__(self) -> None:
         if not self.name or not self.name.strip():
@@ -79,6 +80,8 @@ class FieldContract:
             out["downstream_reports"] = list(self.downstream_reports)
         if self.unit:
             out["unit"] = self.unit
+        if not self.drift_check:
+            out["drift_check"] = False
         return out
 
     @classmethod
@@ -103,6 +106,7 @@ class FieldContract:
             description=raw.get("description", ""),
             downstream_reports=tuple(raw.get("downstream_reports", ())),
             unit=raw.get("unit", ""),
+            drift_check=bool(raw.get("drift_check", True)),
         )
 
 

@@ -31,14 +31,20 @@ NUMERIC_TYPES = frozenset({INT32, INT64, FLOAT64, DECIMAL})
 # Promotions that never lose information. int32 -> float64 is included because a 32 bit
 # integer always fits exactly in a float64 mantissa (53 bits). int64 -> float64 is NOT
 # included: values above 2^53 lose precision, which is a silent corruption we refuse.
+#
+# Nothing promotes to STRING here even though every value can be printed. Casting a
+# numeric or temporal column to text is representable but destroys the ability to
+# aggregate it, so downstream SUM() starts erroring or returning nothing useful. That is
+# a change worth blocking, not waving through as "safe", so it is classified as
+# type_incompatible instead.
 WIDENING: dict[str, frozenset[str]] = {
-    INT32: frozenset({INT64, FLOAT64, DECIMAL, STRING}),
-    INT64: frozenset({DECIMAL, STRING}),
-    FLOAT64: frozenset({DECIMAL, STRING}),
-    DECIMAL: frozenset({STRING}),
-    BOOLEAN: frozenset({STRING}),
-    DATE: frozenset({TIMESTAMP, STRING}),
-    TIMESTAMP: frozenset({STRING}),
+    INT32: frozenset({INT64, FLOAT64, DECIMAL}),
+    INT64: frozenset({DECIMAL}),
+    FLOAT64: frozenset({DECIMAL}),
+    DECIMAL: frozenset(),
+    BOOLEAN: frozenset(),
+    DATE: frozenset({TIMESTAMP}),
+    TIMESTAMP: frozenset(),
     STRING: frozenset(),
 }
 
