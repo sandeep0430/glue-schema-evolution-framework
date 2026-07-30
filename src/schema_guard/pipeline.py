@@ -33,7 +33,7 @@ import yaml
 
 from .classifier import ClassificationResult, classify_batch, evolve_contract
 from .config import Settings
-from .contracts import Contract, ContractError, ContractRegistry, FieldContract
+from .contracts import NONE, Contract, ContractError, ContractRegistry, FieldContract
 from .logging_setup import get_logger, run_id
 from .quarantine import SCOPE_BATCH, SCOPE_ROW, QuarantineStore, payload_frame
 from .sink import LandingZone
@@ -44,7 +44,7 @@ from .transforms import (
     TransformContext,
     apply_transforms,
 )
-from .types import TypeSpec, infer_type
+from .types import STRING, TypeSpec, infer_type
 from .validate import RULE_PRIMARY_KEY_DUPLICATE, validate_batch
 
 log = get_logger("pipeline")
@@ -237,7 +237,11 @@ def ingest_batch(
 
     ``skip_checks`` exists only for the benchmark. It runs transform and land without the
     classifier or the row rules, which is the "no safety" baseline the overhead percentage
-    is measured against. It is never reachable from the CLI.
+    is measured against. It is never reachable from the CLI. The baseline also lands into
+    an all text table with no primary key, because a pipeline with no contract has
+    neither. Both paths load into a freshly created table, so the guarded path's extra
+    delete-then-insert runs against an empty table and costs almost nothing; the
+    difference between the two timings is the checking.
     """
     registry = ContractRegistry(settings.contract_dir)
     contract = registry.load(dataset)
@@ -265,7 +269,7 @@ def ingest_batch(
 
     if skip_checks:
         clean = frame.toDF()
-        contract_out = contract
+        contract_out = _untyped_contract(contract, clean)
     else:
         t0 = time.perf_counter()
         reference = reference_frame(zone, dataset)
@@ -388,6 +392,26 @@ def ingest_batch(
         },
     )
     return result
+
+
+def _untyped_contract(contract: Contract, frame: pd.DataFrame) -> Contract:
+    """The same dataset with every column typed as text.
+
+    This is what schema on read actually looks like at the storage layer: no declared
+    types and no declared key, so nothing can fail a cast or a uniqueness check, and
+    every downstream consumer does the casting itself and discovers the problem later.
+    Landing the demo batch this way is not a hypothetical: with the row rules switched
+    off, the duplicated transaction ids and the "not_a_number" amounts go straight in.
+    """
+    columns = [c for c in frame.columns if not c.startswith("_")]
+    return Contract(
+        dataset=contract.dataset,
+        version=contract.version,
+        fields=tuple(FieldContract(name=c, type=TypeSpec(STRING)) for c in columns),
+        primary_key=(),
+        default_compatibility=NONE,
+        description="benchmark baseline: untyped landing",
+    )
 
 
 def _write_log(zone: LandingZone, result: IngestResult) -> None:
