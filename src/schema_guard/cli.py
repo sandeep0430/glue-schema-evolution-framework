@@ -284,7 +284,7 @@ def _cmd_quarantine(args: argparse.Namespace, settings: Settings) -> int:
         if args.quarantine_command == "summary":
             frame = store.rule_breakdown(args.dataset)
             if args.json:
-                print(frame.to_json(orient="records"))
+                print(frame.to_json(orient="records", date_format="iso"))
                 return EXIT_OK
             console.print(_frame_table(frame, "quarantine by rule"))
             return EXIT_OK
@@ -294,7 +294,7 @@ def _cmd_quarantine(args: argparse.Namespace, settings: Settings) -> int:
             dataset=args.dataset, status=status, batch_id=args.batch_id, limit=args.limit
         )
         if args.json:
-            print(frame.to_json(orient="records"))
+            print(frame.to_json(orient="records", date_format="iso"))
             return EXIT_OK
         if frame.empty:
             console.print("quarantine is empty for this filter")
@@ -458,7 +458,7 @@ def _cmd_status(args: argparse.Namespace, settings: Settings) -> int:
             )
     frame = pd.DataFrame(rows)
     if args.json:
-        print(frame.to_json(orient="records"))
+        print(frame.to_json(orient="records", date_format="iso"))
         return EXIT_OK
     console.print(_frame_table(frame, "schema_guard status"))
     return EXIT_OK

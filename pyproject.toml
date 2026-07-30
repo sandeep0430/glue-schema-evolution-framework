@@ -57,3 +57,7 @@ ignore = ["B008"]
 [tool.coverage.run]
 source = ["src/schema_guard"]
 omit = ["*/__main__.py"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["schema_guard"]
+known-local-folder = ["conftest"]

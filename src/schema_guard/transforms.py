@@ -107,11 +107,11 @@ def trim_strings(dynamic_frame_like: DynamicFrameLike, ctx: TransformContext) ->
     quarantine lane exists to stop.
     """
     frame = dynamic_frame_like.toDF()
-    object_columns = [c for c in frame.columns if frame[c].dtype == object]
-    if not object_columns:
+    text_columns = [c for c in frame.columns if _is_text(frame[c])]
+    if not text_columns:
         return dynamic_frame_like
     out = frame.copy()
-    for column in object_columns:
+    for column in text_columns:
         stripped = out[column].astype("string").str.strip()
         out[column] = stripped.mask(stripped == "", other=pd.NA)
     return dynamic_frame_like.with_frame(out, "trimmed")
@@ -166,6 +166,16 @@ def apply_transforms(
     for step in steps:
         current = step(current, ctx)
     return current
+
+
+def _is_text(series: pd.Series) -> bool:
+    """True for object and for pandas string dtypes.
+
+    Checking only ``dtype == object`` was wrong and quietly so: batches are read with
+    ``dtype="string"``, and pandas 3 defaults plain text columns to a string dtype too,
+    so the object test matched nothing and this transform did nothing at all.
+    """
+    return series.dtype == object or isinstance(series.dtype, pd.StringDtype)
 
 
 def _snake(name: str) -> str:
