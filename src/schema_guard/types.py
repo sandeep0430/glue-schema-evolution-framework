@@ -1,0 +1,179 @@
+"""The logical type lattice used to compare a contract field against observed data.
+
+Contracts are written in a JSON Schema flavour, but JSON Schema alone cannot express
+"int32 widened to int64" or "varchar(20) widened to varchar(64)", which is exactly the
+distinction that decides safe versus breaking. So each field carries a ``logical_type``
+drawn from the small closed set below plus optional precision metadata.
+
+Widening is a partial order. ``WIDENING[a]`` is the set of types ``a`` can be promoted to
+without losing information. Anything not in that set is either identical or narrowing.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+INT32 = "int32"
+INT64 = "int64"
+FLOAT64 = "float64"
+DECIMAL = "decimal"
+STRING = "string"
+BOOLEAN = "boolean"
+DATE = "date"
+TIMESTAMP = "timestamp"
+
+LOGICAL_TYPES = frozenset({INT32, INT64, FLOAT64, DECIMAL, STRING, BOOLEAN, DATE, TIMESTAMP})
+
+NUMERIC_TYPES = frozenset({INT32, INT64, FLOAT64, DECIMAL})
+
+# Promotions that never lose information. int32 -> float64 is included because a 32 bit
+# integer always fits exactly in a float64 mantissa (53 bits). int64 -> float64 is NOT
+# included: values above 2^53 lose precision, which is a silent corruption we refuse.
+WIDENING: dict[str, frozenset[str]] = {
+    INT32: frozenset({INT64, FLOAT64, DECIMAL, STRING}),
+    INT64: frozenset({DECIMAL, STRING}),
+    FLOAT64: frozenset({DECIMAL, STRING}),
+    DECIMAL: frozenset({STRING}),
+    BOOLEAN: frozenset({STRING}),
+    DATE: frozenset({TIMESTAMP, STRING}),
+    TIMESTAMP: frozenset({STRING}),
+    STRING: frozenset(),
+}
+
+# Mapping from logical type to the DuckDB / ANSI SQL type used for landing and for the
+# sqlglot source dialect when emitting Snowflake DDL.
+SQL_TYPE: dict[str, str] = {
+    INT32: "INTEGER",
+    INT64: "BIGINT",
+    FLOAT64: "DOUBLE",
+    DECIMAL: "DECIMAL(18,4)",
+    STRING: "VARCHAR",
+    BOOLEAN: "BOOLEAN",
+    DATE: "DATE",
+    TIMESTAMP: "TIMESTAMP",
+}
+
+
+@dataclass(frozen=True)
+class TypeSpec:
+    """A logical type plus the optional bounds that make widening decidable."""
+
+    logical_type: str
+    max_length: int | None = None  # strings only
+    precision: int | None = None  # decimals only
+    scale: int | None = None  # decimals only
+
+    def __post_init__(self) -> None:
+        if self.logical_type not in LOGICAL_TYPES:
+            raise ValueError(
+                f"unknown logical_type {self.logical_type!r}; "
+                f"expected one of {sorted(LOGICAL_TYPES)}"
+            )
+
+    def sql_type(self) -> str:
+        if self.logical_type == STRING and self.max_length:
+            return f"VARCHAR({self.max_length})"
+        if self.logical_type == DECIMAL and self.precision:
+            return f"DECIMAL({self.precision},{self.scale or 0})"
+        return SQL_TYPE[self.logical_type]
+
+    def to_dict(self) -> dict[str, object]:
+        out: dict[str, object] = {"logical_type": self.logical_type}
+        if self.max_length is not None:
+            out["max_length"] = self.max_length
+        if self.precision is not None:
+            out["precision"] = self.precision
+        if self.scale is not None:
+            out["scale"] = self.scale
+        return out
+
+
+def is_widening(old: TypeSpec, new: TypeSpec) -> bool:
+    """True when ``new`` can hold every value ``old`` could, and is not identical."""
+    if old.logical_type == new.logical_type:
+        if old.logical_type == STRING:
+            if old.max_length is None:
+                return False  # already unbounded
+            return new.max_length is None or new.max_length > old.max_length
+        if old.logical_type == DECIMAL:
+            old_p, old_s = old.precision or 38, old.scale or 0
+            new_p, new_s = new.precision or 38, new.scale or 0
+            grew = (new_p, new_s) != (old_p, old_s)
+            # Integral digits must not shrink either.
+            keeps_integral = (new_p - new_s) >= (old_p - old_s)
+            return grew and new_p >= old_p and new_s >= old_s and keeps_integral
+        return False
+    return new.logical_type in WIDENING[old.logical_type]
+
+
+def is_narrowing(old: TypeSpec, new: TypeSpec) -> bool:
+    """True when the change is representable but can drop information."""
+    if old.logical_type == new.logical_type:
+        if old.logical_type == STRING:
+            return (
+                old.max_length is None
+                and new.max_length is not None
+                or (
+                    old.max_length is not None
+                    and new.max_length is not None
+                    and new.max_length < old.max_length
+                )
+            )
+        if old.logical_type == DECIMAL:
+            old_p, old_s = old.precision or 38, old.scale or 0
+            new_p, new_s = new.precision or 38, new.scale or 0
+            return new_p < old_p or new_s < old_s
+        return False
+    return old.logical_type in WIDENING[new.logical_type]
+
+
+def infer_type(series: pd.Series) -> TypeSpec:
+    """Infer a TypeSpec from an observed pandas Series.
+
+    CSV feeds arrive untyped, so inference is intentionally conservative: an all integer
+    column is reported as int32 only when every value fits in signed 32 bits, otherwise
+    int64. That is the mechanism behind the "widening" batch in the demo feed.
+    """
+    non_null = series.dropna()
+    if len(non_null) == 0:
+        return TypeSpec(STRING)
+
+    if pd.api.types.is_bool_dtype(series.dtype):
+        return TypeSpec(BOOLEAN)
+    if pd.api.types.is_datetime64_any_dtype(series.dtype):
+        return TypeSpec(TIMESTAMP)
+
+    if pd.api.types.is_integer_dtype(series.dtype):
+        return _int_spec(non_null)
+    if pd.api.types.is_float_dtype(series.dtype):
+        if (non_null == non_null.round()).all() and non_null.abs().max() < 2**53:
+            return _int_spec(non_null.astype("int64"))
+        return TypeSpec(FLOAT64)
+
+    text = non_null.astype("string")
+    lowered = text.str.lower()
+    if lowered.isin(["true", "false"]).all():
+        return TypeSpec(BOOLEAN)
+
+    numeric = pd.to_numeric(text, errors="coerce")
+    if numeric.notna().all():
+        if (numeric == numeric.round()).all() and numeric.abs().max() < 2**53:
+            return _int_spec(numeric.astype("int64"))
+        return TypeSpec(FLOAT64)
+
+    parsed = pd.to_datetime(text, errors="coerce", format="ISO8601")
+    if parsed.notna().all():
+        if (text.str.len() == 10).all():
+            return TypeSpec(DATE)
+        return TypeSpec(TIMESTAMP)
+
+    return TypeSpec(STRING, max_length=int(text.str.len().max()))
+
+
+def _int_spec(values: pd.Series) -> TypeSpec:
+    lo, hi = int(values.min()), int(values.max())
+    if -(2**31) <= lo and hi <= 2**31 - 1:
+        return TypeSpec(INT32)
+    return TypeSpec(INT64)
