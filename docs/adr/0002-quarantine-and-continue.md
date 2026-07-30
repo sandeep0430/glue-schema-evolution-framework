@@ -29,17 +29,17 @@ person who will deal with the consequence is not watching.
 
 **Fail fast on the first bad row.** Abort the batch, exit non zero, page somebody. Rejected.
 Analytics ingestion is not a payment authorisation. Discarding 98.4 percent of good rows
-because of eight bad ones means every report is stale until a human intervenes, and the
-practical result is that people add `--ignore-errors` within a month. Failing on a
-1 in 10,000 defect is a policy that gets switched off.
+because of the other 1.6 percent means every report is stale until a human intervenes, and
+the practical result is that people add `--ignore-errors` within a month. A policy that
+stops the line over a defect rate this small is a policy that gets switched off.
 
 **Drop the bad rows silently and log a count.** The common default, and the reason so many
 warehouses quietly under report. A count in a log tells you something was lost; it does not
 tell you what, or why, or let you get it back. Rejected outright.
 
 **Land everything and clean up downstream.** Schema on read. Rejected in ADR 0001, and the
-benchmark shows what it actually buys: about twice the throughput, and all 16,000 defective
-rows landed as if they were fine.
+benchmark shows what it actually buys at one million rows: 222,811 rows per second against
+110,154, and all 16,000 defective rows landed as if they were fine.
 
 **Quarantine and continue, with the whole batch held when the change is structural.**
 Chosen.

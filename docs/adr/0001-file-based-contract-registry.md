@@ -34,8 +34,8 @@ downstream model cast. Rejected because it is precisely the failure this project
 stop. With no declared types the framework has nothing to compare a batch against, so a
 currency switch, a dropped column and a duplicated key all land silently and surface a
 week later as a wrong number. The benchmark quantifies what that costs and what it buys:
-the untyped baseline ingests a million rows about twice as fast, and it accepts all 16,000
-rows that the guarded path holds back.
+the untyped baseline ingests a million rows about twice as fast (222,811 against 110,154
+rows per second), and it accepts all 16,000 rows that the guarded path holds back.
 
 **A table in the warehouse.** Store contracts in DuckDB now and Snowflake later. Rejected
 for reviewability. A contract change becomes an UPDATE with no diff, no reviewer and no

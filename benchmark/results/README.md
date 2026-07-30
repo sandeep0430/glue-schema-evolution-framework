@@ -1,6 +1,6 @@
 # Benchmark results
 
-Generated 2026-07-30T21:17:48+00:00 in 121.2 s of wall clock.
+Generated 2026-07-30T21:39:02+00:00 in 123.0 s of wall clock.
 Raw numbers live in `results.json` in this directory; this file is derived from it.
 
 ## Conditions
@@ -18,17 +18,17 @@ Raw numbers live in `results.json` in this directory; this file is derived from 
 
 | Rows | Guarded p50 (ms) | p95 (ms) | p99 (ms) | Guarded rows/sec | Baseline p50 (ms) | Baseline rows/sec |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10,000 | 181 | 198 | 199 | 55,381 | 83 | 120,051 |
-| 100,000 | 996 | 1,037 | 1,042 | 100,400 | 497 | 201,357 |
-| 1,000,000 | 8,649 | 8,725 | 8,738 | 115,620 | 4,395 | 227,534 |
+| 10,000 | 167 | 169 | 169 | 59,795 | 76 | 131,901 |
+| 100,000 | 936 | 967 | 973 | 106,856 | 411 | 243,558 |
+| 1,000,000 | 9,078 | 9,152 | 9,156 | 110,154 | 4,488 | 222,811 |
 
 ## What the safety costs
 
-| Rows | Contract checks (ms) | Attributed overhead | Wall clock overhead vs baseline |
-| ---: | ---: | ---: | ---: |
-| 10,000 | 79 | 43.8% | 116.8% |
-| 100,000 | 551 | 55.4% | 100.6% |
-| 1,000,000 | 5,555 | 64.2% | 96.8% |
+| Rows | Contract checks (ms) | of which classify | of which row rules | Attributed overhead | Wall clock overhead vs baseline |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 82 | 52 | 32 | 49.1% | 120.6% |
+| 100,000 | 563 | 345 | 218 | 60.1% | 127.9% |
+| 1,000,000 | 5,868 | 3,675 | 2,189 | 64.6% | 102.3% |
 
 Attributed overhead is the share of the guarded run spent inside `classify_batch`
 plus `validate_batch`. Wall clock overhead is the guarded run measured against the
@@ -38,7 +38,7 @@ same batch ingested with both switched off.
 
 | Rows | Transform (ms) | Contract checks (ms) | Land (ms) | Rows landed | Rows quarantined |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10,000 | 17 | 79 | 68 | 9,840 | 160 |
-| 100,000 | 108 | 551 | 288 | 98,400 | 1,600 |
-| 1,000,000 | 1,007 | 5,555 | 1,755 | 984,000 | 16,000 |
+| 10,000 | 16 | 82 | 50 | 9,840 | 160 |
+| 100,000 | 108 | 563 | 212 | 98,400 | 1,600 |
+| 1,000,000 | 1,040 | 5,868 | 1,773 | 984,000 | 16,000 |
 

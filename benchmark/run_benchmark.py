@@ -122,6 +122,8 @@ def run_scale(root: Path, rows: int, repeats: int) -> dict[str, object]:
 
     guarded_total: list[float] = []
     guarded_check: list[float] = []
+    guarded_classify: list[float] = []
+    guarded_validate: list[float] = []
     guarded_transform: list[float] = []
     guarded_land: list[float] = []
     baseline_total: list[float] = []
@@ -136,6 +138,8 @@ def run_scale(root: Path, rows: int, repeats: int) -> dict[str, object]:
             if guarded:
                 guarded_total.append(result.total_ms)
                 guarded_check.append(result.check_ms)
+                guarded_classify.append(result.classify_ms)
+                guarded_validate.append(result.validate_ms)
                 guarded_transform.append(result.transform_ms)
                 guarded_land.append(result.land_ms)
                 landed = result.rows_landed
@@ -160,6 +164,8 @@ def run_scale(root: Path, rows: int, repeats: int) -> dict[str, object]:
         "baseline_ms_p50": round(baseline_median, 2),
         "baseline_ms_p95": round(percentile(baseline_total, 95), 2),
         "check_ms_p50": round(check_median, 2),
+        "classify_ms_p50": round(statistics.median(guarded_classify), 2),
+        "validate_ms_p50": round(statistics.median(guarded_validate), 2),
         "transform_ms_p50": round(statistics.median(guarded_transform), 2),
         "land_ms_p50": round(statistics.median(guarded_land), 2),
         "guarded_rows_per_sec": round(rows / (guarded_median / 1000.0)),
@@ -270,12 +276,14 @@ def write_summary(path: Path, payload: dict) -> None:
         "",
         "## What the safety costs",
         "",
-        "| Rows | Contract checks (ms) | Attributed overhead | Wall clock overhead vs baseline |",
-        "| ---: | ---: | ---: | ---: |",
+        "| Rows | Contract checks (ms) | of which classify | of which row rules | "
+        "Attributed overhead | Wall clock overhead vs baseline |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for scale in payload["scales"]:
         lines.append(
             f"| {scale['rows']:,} | {scale['check_ms_p50']:,.0f} | "
+            f"{scale['classify_ms_p50']:,.0f} | {scale['validate_ms_p50']:,.0f} | "
             f"{scale['check_overhead_attributed_pct']}% | "
             f"{scale['check_overhead_wall_clock_pct']}% |"
         )

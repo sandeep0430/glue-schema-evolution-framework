@@ -1,11 +1,11 @@
 # glue-schema-evolution-framework
 
-**A contract driven ingestion framework that classifies every upstream schema change before it lands, auto evolves the 4 safe kinds and quarantines the rest, at 115,620 rows/sec on DuckDB.**
+**A contract driven ingestion framework that sorts every upstream schema change into 6 classified kinds before it lands, auto evolves the safe ones and quarantines the rest, at 110,154 rows/sec on DuckDB.**
 
 [![ci](https://github.com/sandeepponugoti/glue-schema-evolution-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/sandeepponugoti/glue-schema-evolution-framework/actions/workflows/ci.yml)
 [![coverage](https://img.shields.io/badge/coverage-93%25-brightgreen)](docs/terminal_capture.txt)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![contract checks](https://img.shields.io/badge/contract%20checks-64.2%25%20of%20ingest%20time-b42318)](benchmark/results/README.md)
+[![contract checks](https://img.shields.io/badge/contract%20checks-64.6%25%20of%20ingest%20time-b42318)](benchmark/results/README.md)
 
 ## What this solves
 
@@ -50,9 +50,9 @@ Snowflake DDL is emitted with sqlglot and re-parsed in the test suite. Python, p
 and scipy do the work; there is no Spark and no cloud account anywhere in the runtime.
 
 Measured on this repo, on a 2 vCPU container with 7.8 GB of RAM: a one million row batch
-ingests in 8,649 ms at the median of 5 repeats, which is 115,620 rows/sec, and contract
-checking accounts for 64.2 percent of that time. The same batch with the checks switched off
-runs at 227,534 rows/sec, so the honest headline is that safety roughly doubles ingest wall
+ingests in 9,078 ms at the median of 5 repeats, which is 110,154 rows/sec, and contract
+checking accounts for 64.6 percent of that time. The same batch with the checks switched off
+runs at 222,811 rows/sec, so the honest headline is that safety roughly doubles ingest wall
 clock. What it buys on that batch is 16,000 defective rows held back instead of landed. The
 test suite is 201 tests at 93 percent statement coverage; every number in this README comes
 from `benchmark/results/results.json` or `docs/terminal_capture.txt`, both committed.
@@ -248,18 +248,20 @@ Linux 6.18.5, python 3.11.15, duckdb 1.5.5, pandas 3.0.2, numpy 2.4.4.
 
 | Rows | Guarded p50 | p95 | p99 | Guarded rows/sec | Baseline rows/sec | Checks, attributed | Checks, wall clock | Rows quarantined |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10,000 | 181 ms | 198 ms | 199 ms | 55,381 | 120,051 | 43.8% | 116.8% | 160 |
-| 100,000 | 996 ms | 1,037 ms | 1,042 ms | 100,400 | 201,357 | 55.4% | 100.6% | 1,600 |
-| 1,000,000 | 8,649 ms | 8,725 ms | 8,738 ms | 115,620 | 227,534 | 64.2% | 96.8% | 16,000 |
+| 10,000 | 167 ms | 169 ms | 169 ms | 59,795 | 131,901 | 49.1% | 120.6% | 160 |
+| 100,000 | 936 ms | 967 ms | 973 ms | 106,856 | 243,558 | 60.1% | 127.9% | 1,600 |
+| 1,000,000 | 9,078 ms | 9,152 ms | 9,156 ms | 110,154 | 222,811 | 64.6% | 102.3% | 16,000 |
 
 ![Ingest throughput against batch size](docs/screenshots/benchmark_throughput.png)
 
-Where it degrades: the attributed cost of checking climbs from 43.8 to 64.2 percent as the
+Where it degrades: the attributed cost of checking climbs from 49.1 to 64.6 percent as the
 batch grows, because the fixed costs it competes with (opening DuckDB, creating the table,
-loading the contract) stay constant while the per row work does not. The row rules are the
-larger half and they scale linearly, so a batch beyond a few million rows on this container
-is bounded by pandas doing several full column passes in a single process. The fix is
-chunking, not a faster rule engine, and it is listed as out of scope below.
+loading the contract) stay constant while the per row work does not. Classification is the
+larger half, not the row rules: at one million rows it is 3,675 ms against 2,189 ms, because
+type inference coerces all eight columns of untyped text before anything is compared. Both
+halves scale linearly, so a batch beyond a few million rows on this container is bounded by
+pandas doing several full column passes in a single process. The fix is chunking, and
+caching inference per column would take the larger bite; both are out of scope below.
 
 ## Architecture Decision Records
 
