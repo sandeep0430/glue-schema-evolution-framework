@@ -1,0 +1,93 @@
+$ schema-guard ingest --dataset billing_transactions --all
+                                             ingest results                                             
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓
+┃ batch                     ┃ status  ┃ rows in ┃ landed ┃ quarantined ┃ contract ┃ rows/sec ┃ check % ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━┩
+│ billing_transactions-b001 │ landed  │   2,000 │  1,968 │          32 │ v1       │   20,529 │    37.1 │
+│ billing_transactions-b002 │ landed  │   2,000 │  1,968 │          32 │ v1       │   22,253 │    50.1 │
+│ billing_transactions-b003 │ landed  │   2,000 │  1,968 │          32 │ v1 -> v2 │   20,225 │    47.1 │
+│ billing_transactions-b004 │ landed  │   2,000 │  1,968 │          32 │ v2       │   21,606 │    51.4 │
+│ billing_transactions-b005 │ landed  │   2,000 │  1,968 │          32 │ v2 -> v3 │   19,730 │    48.7 │
+│ billing_transactions-b006 │ landed  │   2,000 │  1,968 │          32 │ v3       │   17,064 │    53.0 │
+│ billing_transactions-b007 │ blocked │   2,000 │      0 │       2,000 │ v3       │   22,915 │    34.0 │
+│ billing_transactions-b008 │ landed  │   2,000 │  1,968 │          32 │ v3       │   15,653 │    38.2 │
+│ billing_transactions-b009 │ blocked │   2,000 │      0 │       2,000 │ v3       │   13,506 │    44.5 │
+│ billing_transactions-b010 │ landed  │   2,000 │  1,968 │          32 │ v3       │   16,931 │    50.4 │
+└───────────────────────────┴─────────┴─────────┴────────┴─────────────┴──────────┴──────────┴─────────┘
+
+batch billing_transactions-b007 did not land. 2,000 rows are in quarantine.
+                                                     classified changes                                                      
+┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ kind          ┃ column         ┃ contract    ┃ observed ┃ action ┃ why                                                    ┃
+┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ field_dropped │ payment_method │ VARCHAR(24) │ -        │ block  │ field declares downstream consumers                    │
+│               │                │             │          │        │ ['payment_mix_weekly'], so dropping it would silently  │
+│               │                │             │          │        │ null a column those reports read; blocked even though  │
+│               │                │             │          │        │ BAC...                                                 │
+└───────────────┴────────────────┴─────────────┴──────────┴────────┴────────────────────────────────────────────────────────┘
+
+batch billing_transactions-b009 did not land. 2,000 rows are in quarantine.
+                                                     classified changes                                                     
+┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ kind           ┃ column     ┃ contract      ┃ observed ┃ action ┃ why                                                    ┃
+┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ semantic_drift │ amount_usd │ DECIMAL(12,2) │ INTEGER  │ block  │ the column type is unchanged, so no type check would   │
+│                │            │               │          │        │ catch this; the distribution moved far enough that the │
+│                │            │               │          │        │ values probably no longer mean what the...             │
+└────────────────┴────────────┴───────────────┴──────────┴────────┴────────────────────────────────────────────────────────┘
+2026-07-30 21:23:33,298 ERROR   schema_guard.pipeline :: batch blocked by breaking schema change
+2026-07-30 21:23:33,611 ERROR   schema_guard.pipeline :: batch blocked by breaking schema change
+
+$ schema-guard quarantine summary --dataset billing_transactions
+                                  quarantine by rule                                   
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━┳━━━━━━┓
+┃ dataset              ┃ rule                                 ┃ scope ┃ status ┃ rows ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━╇━━━━━━┩
+│ billing_transactions │ field_dropped:payment_method         │ batch │ open   │ 2000 │
+│ billing_transactions │ semantic_drift:amount_usd            │ batch │ open   │ 2000 │
+│ billing_transactions │ not_null:currency                    │ row   │ open   │ 64   │
+│ billing_transactions │ max_length:currency                  │ row   │ open   │ 64   │
+│ billing_transactions │ type_cast:amount_usd                 │ row   │ open   │ 64   │
+│ billing_transactions │ primary_key_duplicate:transaction_id │ row   │ open   │ 64   │
+└──────────────────────┴──────────────────────────────────────┴───────┴────────┴──────┘
+
+$ schema-guard replay --dataset billing_transactions
+replay replay-billing_transactions-20260730T212336: 256 candidate rows, 0 landed, 256 still failing, 4,000 held pending a contract 
+amendment
+  billing_transactions-b007 still blocked by field_dropped:payment_method
+  billing_transactions-b009 still blocked by semantic_drift:amount_usd
+          rows still failing, by rule          
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━┓
+┃ rule                                 ┃ rows ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━┩
+│ max_length:currency                  │   64 │
+│ not_null:currency                    │   64 │
+│ primary_key_duplicate:transaction_id │   64 │
+│ type_cast:amount_usd                 │   64 │
+└──────────────────────────────────────┴──────┘
+
+$ pytest --cov=src/schema_guard --cov-report=term
+========================================================== tests coverage ==========================================================
+_________________________________________ coverage: platform linux, python 3.11.15-final-0 _________________________________________
+
+Name                                Stmts   Miss  Cover
+-------------------------------------------------------
+src/schema_guard/__init__.py            1      0   100%
+src/schema_guard/classifier.py        200     16    92%
+src/schema_guard/cli.py               371     69    81%
+src/schema_guard/config.py             37      0   100%
+src/schema_guard/contracts.py         153     11    93%
+src/schema_guard/ddl.py                52      1    98%
+src/schema_guard/drift.py              70      2    97%
+src/schema_guard/feeds.py             115      2    98%
+src/schema_guard/logging_setup.py      37      1    97%
+src/schema_guard/pipeline.py          238      2    99%
+src/schema_guard/quarantine.py        118      7    94%
+src/schema_guard/report.py             36      1    97%
+src/schema_guard/sink.py              101      4    96%
+src/schema_guard/transforms.py         79      0   100%
+src/schema_guard/types.py             102      6    94%
+src/schema_guard/validate.py          109      0   100%
+-------------------------------------------------------
+TOTAL                                1819    122    93%
+199 passed in 25.38s
