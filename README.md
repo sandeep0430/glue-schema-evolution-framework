@@ -21,8 +21,8 @@
 - **A column that keeps its type but changes meaning.** The drift detector runs a population
   stability index and a two sample Kolmogorov Smirnov test against the previous accepted
   batch. Batch 9 switches `amount_usd` from dollars to cents; the type check sees nothing,
-  and the drift check reports PSI 12.43 with a KS p value below 1e-300 and a median that
-  moved 92.50 to 9,447.50.
+  and the drift check reports PSI 12.43 with a KS p value that underflows to zero and a
+  median that moved 92.50 to 9,447.50.
 
 ## Executive summary
 
@@ -54,7 +54,7 @@ ingests in 8,649 ms at the median of 5 repeats, which is 115,620 rows/sec, and c
 checking accounts for 64.2 percent of that time. The same batch with the checks switched off
 runs at 227,534 rows/sec, so the honest headline is that safety roughly doubles ingest wall
 clock. What it buys on that batch is 16,000 defective rows held back instead of landed. The
-test suite is 199 tests at 93 percent statement coverage; every number in this README comes
+test suite is 201 tests at 93 percent statement coverage; every number in this README comes
 from `benchmark/results/results.json` or `docs/terminal_capture.txt`, both committed.
 
 ## Architecture
@@ -122,7 +122,7 @@ flowchart TD
 | rich | CLI tables | The person reading `schema-guard ingest` output at 3am needs the blocked batch to be visibly different from the landed ones. |
 | PyYAML | Contract annotation specs | The annotations an analyst owns (which reports depend on a column, what unit it is in) belong in a file a human writes and reviews, separate from the generated contract JSON. |
 | playwright | Screenshot rendering | Renders the real HTML report headlessly so the image in this README is the actual output, not a mock up. |
-| pytest, pytest-cov, ruff | Tests and linting | 199 tests at 93 percent, run on every push. |
+| pytest, pytest-cov, ruff | Tests and linting | 201 tests at 93 percent, run on every push. |
 
 ### How this maps onto AWS Glue
 
@@ -234,7 +234,7 @@ Real stdout, captured to `docs/terminal_capture.txt` and rendered to PNG. Batche
 are `blocked` with 2,000 rows each routed to quarantine, the classified change and its
 justification are printed for both, the quarantine summary shows the six distinct rules
 holding rows, `replay` declines to release either batch scoped hold, and `pytest` reports
-199 passed at 93 percent coverage.
+201 passed at 93 percent coverage.
 
 ## Performance under load
 
