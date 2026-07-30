@@ -78,7 +78,11 @@ def build_parser() -> argparse.ArgumentParser:
     register.add_argument("--dataset", required=True)
     register.add_argument("--spec", default=None, help="defaults to seeds/specs/<dataset>.yaml")
     register.add_argument("--batch", type=int, default=1, help="batch used to infer types")
-    register.add_argument("--overwrite", action="store_true")
+    register.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="discard every existing contract version for this dataset and start at v1",
+    )
 
     ingest = sub.add_parser(
         "ingest", parents=[common], help="ingest one batch, a range, or every batch"

@@ -269,5 +269,22 @@ class ContractRegistry:
         path.write_text(json.dumps(contract.to_dict(), indent=2) + "\n")
         return path
 
+    def reset(self, dataset: str) -> int:
+        """Delete every version of a dataset's contract. Returns how many were removed.
+
+        Re-registering v1 while v2 through v12 still sit in the directory leaves the
+        registry incoherent: ``load`` returns the newest version, so a fresh registration
+        would be shadowed by whatever the previous demo run evolved into. Registering
+        with overwrite means "start this dataset again", so it starts again.
+        """
+        directory = self._dataset_dir(dataset)
+        if not directory.exists():
+            return 0
+        removed = 0
+        for version in self.versions(dataset):
+            self.path_for(dataset, version).unlink()
+            removed += 1
+        return removed
+
     def history(self, dataset: str) -> list[Contract]:
         return [self.load(dataset, v) for v in self.versions(dataset)]

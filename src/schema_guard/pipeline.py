@@ -183,12 +183,19 @@ def register_dataset(
     registry = ContractRegistry(settings.contract_dir)
     spec = load_spec(spec_path)
     contract = contract_from_batch(batch, spec)
-    if registry.exists(contract.dataset) and not overwrite:
-        raise ContractError(
-            f"dataset {contract.dataset!r} already has contract versions "
-            f"{registry.versions(contract.dataset)}. Pass --overwrite to replace v1."
+    if registry.exists(contract.dataset):
+        if not overwrite:
+            raise ContractError(
+                f"dataset {contract.dataset!r} already has contract versions "
+                f"{registry.versions(contract.dataset)}. Pass --overwrite to start it "
+                "again from v1."
+            )
+        removed = registry.reset(contract.dataset)
+        log.warning(
+            "discarded existing contract history before re-registering",
+            extra={"context": {"dataset": contract.dataset, "versions_removed": removed}},
         )
-    registry.save(contract, overwrite=overwrite)
+    registry.save(contract, overwrite=True)
     log.info(
         "registered contract",
         extra={"context": {"dataset": contract.dataset, "version": contract.version}},

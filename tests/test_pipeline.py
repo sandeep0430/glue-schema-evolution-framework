@@ -351,3 +351,26 @@ def test_registry_history_records_every_evolution(settings, zone, registered):
     assert history[1].evolved_from == 1
     assert history[1].evolution_note == "+loyalty_tier"
     assert history[1].field("order_id").type.logical_type == INT64
+
+
+def test_re_registering_with_overwrite_discards_the_evolved_history(
+    settings, zone, spec_path, registered
+):
+    """Running the demo twice must not stack v1 on top of last run's v12."""
+    ingest_batch(
+        settings,
+        zone,
+        "orders_raw",
+        make_batch(rows=200, extra_column=True),
+        "orders_raw-b001",
+    )
+    registry = ContractRegistry(settings.contract_dir)
+    assert registry.versions("orders_raw") == [1, 2]
+
+    register_dataset(settings, spec_path, make_batch(rows=200), overwrite=True)
+    assert registry.versions("orders_raw") == [1]
+    assert registry.load("orders_raw").field("loyalty_tier") is None
+
+
+def test_reset_on_an_unregistered_dataset_removes_nothing(settings):
+    assert ContractRegistry(settings.contract_dir).reset("never_seen") == 0
