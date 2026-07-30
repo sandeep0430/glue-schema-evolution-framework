@@ -1,0 +1,43 @@
+services:
+  # One shot demo: generate the feeds, register the five contracts, ingest every batch of
+  # the billing feed and stop. Exit code 2 means a batch was blocked, which is the point.
+  demo:
+    build: .
+    image: schema-guard:local
+    environment:
+      SCHEMA_GUARD_CONTRACT_DIR: /app/contracts
+      SCHEMA_GUARD_SEED_DIR: /app/seeds
+      SCHEMA_GUARD_DUCKDB_PATH: /app/warehouse/schema_guard.duckdb
+      SCHEMA_GUARD_ARTIFACT_DIR: /app/artifacts
+      SCHEMA_GUARD_LANDING_SCHEMA: LANDING
+      SCHEMA_GUARD_LOG_LEVEL: INFO
+      SCHEMA_GUARD_LOG_FORMAT: json
+    volumes:
+      - schema-guard-warehouse:/app/warehouse
+      - schema-guard-artifacts:/app/artifacts
+    entrypoint: ["/bin/sh", "-lc"]
+    command: >
+      schema-guard seed &&
+      schema-guard register --dataset billing_transactions &&
+      schema-guard ingest --dataset billing_transactions --all;
+      schema-guard quarantine summary --dataset billing_transactions
+
+  # Interactive shell for running individual subcommands against the same warehouse.
+  cli:
+    build: .
+    image: schema-guard:local
+    environment:
+      SCHEMA_GUARD_CONTRACT_DIR: /app/contracts
+      SCHEMA_GUARD_SEED_DIR: /app/seeds
+      SCHEMA_GUARD_DUCKDB_PATH: /app/warehouse/schema_guard.duckdb
+      SCHEMA_GUARD_ARTIFACT_DIR: /app/artifacts
+      SCHEMA_GUARD_LOG_FORMAT: json
+    volumes:
+      - schema-guard-warehouse:/app/warehouse
+      - schema-guard-artifacts:/app/artifacts
+    profiles: ["tools"]
+    command: ["--help"]
+
+volumes:
+  schema-guard-warehouse:
+  schema-guard-artifacts:
