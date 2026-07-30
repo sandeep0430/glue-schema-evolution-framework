@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# DuckDB local warehouse
+*.duckdb
+*.duckdb.wal
+warehouse/
+
+# Generated seed batches (regenerate with `make seed`)
+seeds/*.csv
+seeds/*.parquet
+seeds/manifest.json
+
+# Generated artifacts (regenerate with `make demo`)
+artifacts/*.sql
+artifacts/*.html
+artifacts/*.json
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local env
+.env
