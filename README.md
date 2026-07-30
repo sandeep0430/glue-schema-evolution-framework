@@ -232,9 +232,10 @@ questions. Generated from `benchmark/results/results.json` by `benchmark/plot_re
 
 Real stdout, captured to `docs/terminal_capture.txt` and rendered to PNG. Batches 7 and 9
 are `blocked` with 2,000 rows each routed to quarantine, the classified change and its
-justification are printed for both, the quarantine summary shows the six distinct rules
-holding rows, `replay` declines to release either batch scoped hold, and `pytest` reports
-201 passed at 93 percent coverage.
+justification are printed for both, `inspect` re-runs the batch 9 verdict without landing
+anything and shows PSI 12.431 with KS p=0.00e+00 and a median that moved 92.5 to 9,448, the
+quarantine summary shows the six distinct rules holding rows, `replay` declines to release
+either batch scoped hold, and `pytest` reports 201 passed at 93 percent coverage.
 
 ## Performance under load
 

@@ -3,16 +3,16 @@ $ schema-guard ingest --dataset billing_transactions --all
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓
 ┃ batch                     ┃ status  ┃ rows in ┃ landed ┃ quarantined ┃ contract ┃ rows/sec ┃ check % ┃
 ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━┩
-│ billing_transactions-b001 │ landed  │   2,000 │  1,968 │          32 │ v1       │   24,285 │    38.4 │
-│ billing_transactions-b002 │ landed  │   2,000 │  1,968 │          32 │ v1       │   25,646 │    48.9 │
-│ billing_transactions-b003 │ landed  │   2,000 │  1,968 │          32 │ v1 -> v2 │   23,618 │    47.0 │
-│ billing_transactions-b004 │ landed  │   2,000 │  1,968 │          32 │ v2       │   24,923 │    51.7 │
-│ billing_transactions-b005 │ landed  │   2,000 │  1,968 │          32 │ v2 -> v3 │   22,360 │    47.9 │
-│ billing_transactions-b006 │ landed  │   2,000 │  1,968 │          32 │ v3       │   24,508 │    50.6 │
-│ billing_transactions-b007 │ blocked │   2,000 │      0 │       2,000 │ v3       │   22,068 │    37.4 │
-│ billing_transactions-b008 │ landed  │   2,000 │  1,968 │          32 │ v3       │   23,044 │    52.3 │
-│ billing_transactions-b009 │ blocked │   2,000 │      0 │       2,000 │ v3       │   19,220 │    49.3 │
-│ billing_transactions-b010 │ landed  │   2,000 │  1,968 │          32 │ v3       │   23,813 │    50.4 │
+│ billing_transactions-b001 │ landed  │   2,000 │  1,968 │          32 │ v1       │   18,047 │    41.8 │
+│ billing_transactions-b002 │ landed  │   2,000 │  1,968 │          32 │ v1       │   18,450 │    48.7 │
+│ billing_transactions-b003 │ landed  │   2,000 │  1,968 │          32 │ v1 -> v2 │   15,720 │    49.6 │
+│ billing_transactions-b004 │ landed  │   2,000 │  1,968 │          32 │ v2       │   18,639 │    54.1 │
+│ billing_transactions-b005 │ landed  │   2,000 │  1,968 │          32 │ v2 -> v3 │   16,804 │    47.2 │
+│ billing_transactions-b006 │ landed  │   2,000 │  1,968 │          32 │ v3       │   19,312 │    51.6 │
+│ billing_transactions-b007 │ blocked │   2,000 │      0 │       2,000 │ v3       │   19,430 │    35.8 │
+│ billing_transactions-b008 │ landed  │   2,000 │  1,968 │          32 │ v3       │   18,255 │    50.2 │
+│ billing_transactions-b009 │ blocked │   2,000 │      0 │       2,000 │ v3       │   14,175 │    50.0 │
+│ billing_transactions-b010 │ landed  │   2,000 │  1,968 │          32 │ v3       │   19,358 │    52.4 │
 └───────────────────────────┴─────────┴─────────┴────────┴─────────────┴──────────┴──────────┴─────────┘
 
 batch billing_transactions-b007 did not land. 2,000 rows are in quarantine.
@@ -31,12 +31,23 @@ batch billing_transactions-b009 did not land. 2,000 rows are in quarantine.
 ┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ kind           ┃ column     ┃ contract      ┃ observed ┃ action ┃ why                                                    ┃
 ┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ semantic_drift │ amount_usd │ DECIMAL(12,2) │ INTEGER  │ block  │ the column type is unchanged, so no type check would   │
-│                │            │               │          │        │ catch this; the distribution moved far enough that the │
-│                │            │               │          │        │ values probably no longer mean what the...             │
+│ semantic_drift │ amount_usd │ DECIMAL(12,2) │ INTEGER  │ block  │ PSI 12.431 at or above 0.25 and KS p=0.00e+00 below    │
+│                │            │               │          │        │ 0.01; median moved 90.16 to 9448. the column type is   │
+│                │            │               │          │        │ unchanged, so no type check would catch th...          │
 └────────────────┴────────────┴───────────────┴──────────┴────────┴────────────────────────────────────────────────────────┘
-2026-07-30 21:33:59,448 ERROR   schema_guard.pipeline :: batch blocked by breaking schema change
-2026-07-30 21:33:59,654 ERROR   schema_guard.pipeline :: batch blocked by breaking schema change
+2026-07-30 21:41:13,783 ERROR   schema_guard.pipeline :: batch blocked by breaking schema change
+2026-07-30 21:41:14,054 ERROR   schema_guard.pipeline :: batch blocked by breaking schema change
+
+$ schema-guard inspect --dataset billing_transactions --batch 9
+billing_transactions batch 9 vs contract v3: 1 change(s), breaking
+                                                     classified changes                                                     
+┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ kind           ┃ column     ┃ contract      ┃ observed ┃ action ┃ why                                                    ┃
+┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ semantic_drift │ amount_usd │ DECIMAL(12,2) │ INTEGER  │ block  │ PSI 12.431 at or above 0.25 and KS p=0.00e+00 below    │
+│                │            │               │          │        │ 0.01; median moved 92.5 to 9448. the column type is    │
+│                │            │               │          │        │ unchanged, so no type check would catch thi...         │
+└────────────────┴────────────┴───────────────┴──────────┴────────┴────────────────────────────────────────────────────────┘
 
 $ schema-guard quarantine summary --dataset billing_transactions
                                   quarantine by rule                                   
@@ -52,7 +63,7 @@ $ schema-guard quarantine summary --dataset billing_transactions
 └──────────────────────┴──────────────────────────────────────┴───────┴────────┴──────┘
 
 $ schema-guard replay --dataset billing_transactions
-replay replay-billing_transactions-20260730T213401: 256 candidate rows, 0 landed, 256 still failing, 4,000 held pending a contract 
+replay replay-billing_transactions-20260730T214118: 256 candidate rows, 0 landed, 256 still failing, 4,000 held pending a contract 
 amendment
   billing_transactions-b007 still blocked by field_dropped:payment_method
   billing_transactions-b009 still blocked by semantic_drift:amount_usd
@@ -90,4 +101,4 @@ src/schema_guard/types.py             102      6    94%
 src/schema_guard/validate.py          109      0   100%
 -------------------------------------------------------
 TOTAL                                1831    122    93%
-201 passed in 20.66s
+201 passed in 20.84s

@@ -262,7 +262,9 @@ def classify_batch(
                         kind=SEMANTIC_DRIFT,
                         column=column,
                         action=action,
-                        reason=f"{reason} ({drift.reason})",
+                        # Statistic first: it is the part an on call analyst acts on,
+                        # and it is what survives a truncated terminal column.
+                        reason=f"{drift.reason}. {reason}",
                         policy=policy,
                         previous_type=existing.type.sql_type(),
                         observed_type=observed.sql_type(),

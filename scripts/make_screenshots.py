@@ -93,6 +93,15 @@ def build_demo_state() -> list[tuple[str, str]]:
     )
     blocks.append(
         (
+            "schema-guard inspect --dataset billing_transactions --batch 9",
+            run(
+                "schema-guard inspect --dataset billing_transactions --batch 9",
+                allow_fail=True,
+            ),
+        )
+    )
+    blocks.append(
+        (
             "schema-guard quarantine summary --dataset billing_transactions",
             run("schema-guard quarantine summary --dataset billing_transactions"),
         )
