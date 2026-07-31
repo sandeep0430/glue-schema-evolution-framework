@@ -2,7 +2,7 @@
 
 **A contract driven ingestion framework that sorts every upstream schema change into 6 classified kinds before it lands, auto evolves the safe ones and quarantines the rest, at 110,154 rows/sec on DuckDB.**
 
-[![ci](https://github.com/sandeepponugoti/glue-schema-evolution-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/sandeepponugoti/glue-schema-evolution-framework/actions/workflows/ci.yml)
+[![ci](https://github.com/Sandeep0430/glue-schema-evolution-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/Sandeep0430/glue-schema-evolution-framework/actions/workflows/ci.yml)
 [![coverage](https://img.shields.io/badge/coverage-93%25-brightgreen)](docs/terminal_capture.txt)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![contract checks](https://img.shields.io/badge/contract%20checks-64.6%25%20of%20ingest%20time-b42318)](benchmark/results/README.md)
@@ -160,7 +160,7 @@ Prerequisites:
 - No cloud account, no credentials, no network access after install
 
 ```bash
-git clone https://github.com/sandeepponugoti/glue-schema-evolution-framework.git
+git clone https://github.com/Sandeep0430/glue-schema-evolution-framework.git
 cd glue-schema-evolution-framework
 
 python3 -m venv .venv && source .venv/bin/activate

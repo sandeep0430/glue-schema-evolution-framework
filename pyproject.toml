@@ -36,7 +36,7 @@ dev = [
 schema-guard = "schema_guard.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/sandeepponugoti/glue-schema-evolution-framework"
+Homepage = "https://github.com/Sandeep0430/glue-schema-evolution-framework"
 
 [tool.setuptools.packages.find]
 where = ["src"]
